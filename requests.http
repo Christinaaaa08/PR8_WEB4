@@ -1,0 +1,131 @@
+@baseUrl = http://localhost:3000
+@warehouseId = 00000000-0000-4000-8000-000000000000
+@materialId = 00000000-0000-4000-8000-000000000000
+@standardId = 00000000-0000-4000-8000-000000000000
+
+### Склади
+GET {{baseUrl}}/warehouses HTTP/1.1
+
+### Склад разом із матеріалами (1:M)
+GET {{baseUrl}}/warehouses/{{warehouseId}} HTTP/1.1
+
+### Новий склад
+POST {{baseUrl}}/warehouses HTTP/1.1
+Content-Type: application/json
+
+{
+  "name": "Склад Дніпро-Лівобережний",
+  "city": "Дніпро",
+  "address": "вул. Любарського, 5",
+  "capacityTons": 650
+}
+
+### Новий матеріал зі складом і стандартами (M:N, cascade)
+POST {{baseUrl}}/materials HTTP/1.1
+Content-Type: application/json
+
+{
+  "sku": "glue-tile-c1",
+  "title": "Клей для плитки C1, 25 кг",
+  "price": 318.4,
+  "unitOfMeasure": "pcs",
+  "stockQuantity": 120,
+  "weightPerUnitKg": 25,
+  "isHeavyCargo": true,
+  "warehouseId": "{{warehouseId}}",
+  "standards": ["ДСТУ Б В.2.7-126:2011", "EN 12004"]
+}
+
+### Матеріал зі складом, стандартами та паспортом безпеки
+GET {{baseUrl}}/materials/{{materialId}} HTTP/1.1
+
+### Паспорт безпеки (1:1): створення або оновлення
+PUT {{baseUrl}}/materials/{{materialId}}/safety-sheet HTTP/1.1
+Content-Type: application/json
+
+{
+  "hazardClass": 3,
+  "storageConditions": "Закрите сухе приміщення, температура від +5 до +30 °C",
+  "firstAidMeasures": "При контакті зі шкірою змити водою з милом",
+  "validUntil": "2028-12-31"
+}
+
+### Паспорт безпеки матеріалу
+GET {{baseUrl}}/materials/{{materialId}}/safety-sheet HTTP/1.1
+
+### Оновлення залишку
+PATCH {{baseUrl}}/materials/{{materialId}}/stock HTTP/1.1
+Content-Type: application/json
+
+{
+  "quantity": 30,
+  "operation": "increase"
+}
+
+### Заміна набору стандартів
+PATCH {{baseUrl}}/materials/{{materialId}} HTTP/1.1
+Content-Type: application/json
+
+{
+  "standards": ["ДСТУ Б В.2.7-46:2010"]
+}
+
+### Відв'язати матеріал від складу
+PATCH {{baseUrl}}/materials/{{materialId}} HTTP/1.1
+Content-Type: application/json
+
+{
+  "warehouseId": null
+}
+
+### Фільтр за кодом стандарту (без урахування регістру)
+GET {{baseUrl}}/materials?standard=дсту б в.2.7-46:2010&sortBy=price&order=asc HTTP/1.1
+
+### Фільтр за id стандарту
+GET {{baseUrl}}/materials?standardId={{standardId}} HTTP/1.1
+
+### Комбінований фільтр: склад + наявність + одиниця виміру
+GET {{baseUrl}}/materials?warehouseId={{warehouseId}}&inStock=true&unitOfMeasure=pcs HTTP/1.1
+
+### Довідник стандартів
+GET {{baseUrl}}/standards HTTP/1.1
+
+### Стандарт разом із матеріалами
+GET {{baseUrl}}/standards/{{standardId}} HTTP/1.1
+
+### Помилка валідації: порожній артикул і некоректна одиниця виміру (400)
+POST {{baseUrl}}/materials HTTP/1.1
+Content-Type: application/json
+
+{
+  "sku": "",
+  "title": "Пісок річковий",
+  "price": 650,
+  "unitOfMeasure": "bag",
+  "weightPerUnitKg": 1000
+}
+
+### Неіснуючий склад (404)
+POST {{baseUrl}}/materials HTTP/1.1
+Content-Type: application/json
+
+{
+  "sku": "SAND-RIVER",
+  "title": "Пісок річковий",
+  "price": 650,
+  "unitOfMeasure": "t",
+  "weightPerUnitKg": 1000,
+  "warehouseId": "00000000-0000-4000-8000-000000000000"
+}
+
+### Замовлення матеріалу
+POST {{baseUrl}}/orders HTTP/1.1
+Content-Type: application/json
+
+{
+  "materialId": "{{materialId}}",
+  "quantity": 10
+}
+
+### Видалення складу: у матеріалів warehouse_id стає NULL
+DELETE {{baseUrl}}/warehouses/{{warehouseId}} HTTP/1.1
